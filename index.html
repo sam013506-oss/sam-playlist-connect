@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAM Playlist Connect — Portail Sécurisé</title>
+  <style>
+    :root {
+      --oled: #050505;
+      --bordeaux: #180508;
+      --deep: #26080d;
+      --red: #E50914;
+      --red-glow: #FF1744;
+      --text: #FFFFFF;
+      --muted: #A0A5B0;
+      --glass: rgba(24, 5, 8, 0.72);
+      --border: rgba(255, 255, 255, 0.14);
+      --ok: #22C55E;
+      --warn: #F59E0B;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(900px 420px at 15% -10%, rgba(229, 9, 20, 0.28), transparent 65%),
+        radial-gradient(700px 380px at 90% 110%, rgba(128, 11, 25, 0.32), transparent 65%),
+        var(--oled);
+      min-height: 100vh;
+      padding: 18px 14px 48px;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    .header {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 18px; border-radius: 20px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), var(--glass));
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+      margin-bottom: 18px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      width: 42px; height: 42px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ff3b47, var(--red) 60%, #5c060c);
+      display: grid; place-items: center; font-weight: 900; font-size: 16px;
+      box-shadow: 0 0 18px rgba(229, 9, 20, 0.55);
+    }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.3px; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+    }
+    .pill.ok { border-color: rgba(34,197,94,0.45); color: #86efac; }
+    .pill.red { border-color: rgba(229,9,20,0.55); background: rgba(229,9,20,0.18); }
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), var(--glass));
+      border: 1px solid var(--border); border-radius: 20px;
+      padding: 18px; margin-bottom: 16px;
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    .card h2 { margin: 0 0 6px; font-size: 16px; }
+    .card .sub { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    input, select {
+      width: 100%; padding: 11px 13px; border-radius: 12px;
+      background: rgba(5, 5, 5, 0.78); color: #fff;
+      border: 1px solid rgba(255,255,255,0.16); font-size: 14px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(229,9,20,0.22); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    button {
+      border: 1px solid rgba(255,255,255,0.16); border-radius: 12px;
+      padding: 10px 15px; font-size: 13px; font-weight: 700; color: #fff;
+      background: rgba(255,255,255,0.07); cursor: pointer; transition: 0.15s ease;
+    }
+    button:hover { background: rgba(255,255,255,0.13); transform: translateY(-1px); }
+    button.primary {
+      background: linear-gradient(135deg, #ff1744, var(--red));
+      border-color: rgba(255,255,255,0.25);
+      box-shadow: 0 6px 18px rgba(229,9,20,0.4);
+    }
+    button.danger { background: rgba(229,9,20,0.16); border-color: rgba(229,9,20,0.5); color: #fca5a5; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab { padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+    .tab.active { background: var(--red); border-color: rgba(255,255,255,0.3); }
+    .playlist-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 13px 14px; border-radius: 14px;
+      background: rgba(5,5,5,0.65); border: 1px solid rgba(255,255,255,0.1);
+      margin-bottom: 10px; flex-wrap: wrap;
+    }
+    .playlist-meta { display: flex; flex-direction: column; gap: 4px; min-width: 200px; flex: 1; }
+    .playlist-title { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .playlist-sub { font-size: 12px; color: var(--muted); word-break: break-all; }
+    .badge {
+      font-size: 10px; padding: 2px 8px; border-radius: 999px; font-weight: 800;
+      background: rgba(255,255,255,0.1); letter-spacing: 0.4px;
+    }
+    .badge.primary { background: rgba(229,9,20,0.28); color: #ffb4bc; border: 1px solid rgba(229,9,20,0.55); }
+    .badge.off { background: rgba(255,255,255,0.06); color: var(--muted); }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: rgba(24,5,8,0.94); border: 1px solid rgba(229,9,20,0.55);
+      padding: 11px 18px; border-radius: 14px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.65); z-index: 99; display: none;
+    }
+    .device-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .hidden { display: none !important; }
+    .security-note {
+      font-size: 11.5px; color: var(--muted); line-height: 1.5;
+      border-top: 1px solid var(--border); padding-top: 12px; margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header class="header">
+    <div class="brand">
+      <div class="brand-badge">SAM</div>
+      <div>
+        <h1>SAM Playlist Connect</h1>
+        <p>Gestion privée chiffrée de bout en bout (AES-256-GCM)</p>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <span class="pill ok" id="e2eeBadge">🔒 E2EE Actif</span>
+      <button id="btnAddAnotherDevice" class="hidden" onclick="showPairCard(true)">+ Associer un appareil</button>
+    </div>
+  </header>
+
+  <!-- PAIRING CARD -->
+  <section class="card" id="pairCard">
+    <h2>Associer un appareil SAM TV</h2>
+    <p class="sub">Scannez le QR code affiché dans <b>Paramètres → Gestion des playlists à distance</b>, puis saisissez votre clé secrète pour chiffrer vos playlists localement.</p>
+    <div class="grid-2">
+      <div>
+        <label for="pairDeviceId">Identifiant de l'appareil</label>
+        <input id="pairDeviceId" placeholder="SAM-XXXX-XXXX" autocomplete="off" />
+      </div>
+      <div>
+        <label for="pairToken">Jeton QR temporaire (valable 5 min, usage unique)</label>
+        <input id="pairToken" placeholder="Prérempli automatiquement via QR code" autocomplete="off" />
+      </div>
+      <div>
+        <label for="pairSecret">Clé secrète SAM TV (jamais transmise en clair)</label>
+        <input id="pairSecret" type="password" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" />
+      </div>
+      <div>
+        <label for="pairClientLabel">Nom de cet appareil web (optionnel)</label>
+        <input id="pairClientLabel" placeholder="Mon téléphone / PC" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="primary" id="btnConfirmPair" onclick="confirmPairing()">Confirmer l'association</button>
+      <button id="btnCancelPair" class="hidden" onclick="showPairCard(false)">Annuler</button>
+    </div>
+    <div class="security-note">
+      Vos identifiants Xtream, URL M3U et adresses MAC Stalker sont chiffrés dans votre navigateur avec votre clé secrète (PBKDF2-SHA256 + AES-256-GCM) avant tout envoi. Le serveur ne peut jamais lire vos playlists.
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard" class="hidden">
+    <section class="card">
+      <div class="device-bar">
+        <div style="flex:1; min-width:220px;">
+          <label for="deviceSelect">Appareil SAM TV actif</label>
+          <select id="deviceSelect" onchange="switchActiveDevice(this.value)"></select>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
+          <button class="primary" onclick="triggerRefresh()">↻ Actualiser la TV</button>
+          <button onclick="loadDeviceState()">Recharger</button>
+          <button class="danger" onclick="logoutCurrentDevice()">Déconnecter</button>
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <span class="pill" id="statMac">MAC virtuelle : —</span>
+        <span class="pill ok" id="statSync">Sync : —</span>
+        <span class="pill" id="statCounts">0 chaînes · 0 films · 0 séries</span>
+      </div>
+    </section>
+
+    <!-- ADD / EDIT PLAYLIST -->
+    <section class="card">
+      <h2 id="formTitle">Ajouter une playlist chiffrée</h2>
+      <p class="sub">Chiffrée localement avec la clé secrète de l'appareil sélectionné avant transmission.</p>
+      <input type="hidden" id="editPlaylistUid" value="" />
+      <div class="tabs">
+        <button class="tab active" id="tabM3U" onclick="setType('M3U')">M3U / M3U8</button>
+        <button class="tab" id="tabXTREAM" onclick="setType('XTREAM')">Xtream Codes</button>
+        <button class="tab" id="tabSTALKER" onclick="setType('STALKER')">Portail MAC / Stalker</button>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="plName">Nom de la playlist</label>
+          <input id="plName" placeholder="Ex: Ma Playlist 4K" />
+        </div>
+        <div id="fieldM3uUrl">
+          <label for="plM3uUrl">URL M3U / M3U8</label>
+          <input id="plM3uUrl" placeholder="https://exemple.com/playlist.m3u8" />
+        </div>
+        <div id="fieldServerUrl" class="hidden">
+          <label for="plServerUrl">URL du serveur / portail</label>
+          <input id="plServerUrl" placeholder="http://serveur.exemple.com:8080" />
+        </div>
+        <div id="fieldUser" class="hidden">
+          <label for="plUser">Nom d'utilisateur</label>
+          <input id="plUser" placeholder="Utilisateur Xtream" />
+        </div>
+        <div id="fieldPass" class="hidden">
+          <label for="plPass">Mot de passe</label>
+          <input id="plPass" type="password" placeholder="Mot de passe Xtream" />
+        </div>
+        <div id="fieldMac" class="hidden">
+          <label for="plMac">Adresse MAC autorisée par le fournisseur</label>
+          <input id="plMac" placeholder="00:1A:79:XX:XX:XX" />
+        </div>
+      </div>
+      <div class="btn-row">
+        <label style="display:inline-flex; align-items:center; gap:6px; margin:0; color:#fff;">
+          <input type="checkbox" id="plActive" checked style="width:auto;" /> Active
+        </label>
+        <label style="display:inline-flex; align-items:center; gap:6px; margin:0; color:#fff;">
+          <input type="checkbox" id="plPrimary" style="width:auto;" /> Playlist principale
+        </label>
+      </div>
+      <div class="btn-row">
+        <button class="primary" onclick="savePlaylist()">Enregistrer & Envoyer à la TV</button>
+        <button onclick="resetForm()">Effacer</button>
+      </div>
+    </section>
+
+    <!-- PLAYLISTS LIST -->
+    <section class="card">
+      <h2>Playlists associées à cet appareil</h2>
+      <p class="sub">Les modifications sont récupérées automatiquement par SAM TV (ou dès sa prochaine reconnexion si elle est éteinte).</p>
+      <div id="playlistsList"></div>
+    </section>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_EDGE_URL = "https://mjcimaiblfzuplllkboq.supabase.co/functions/v1/playlist-connect";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_tZUltnpOxLtfVgZelGPWVQ_97NmW_dw";
+const STORAGE_KEY = "sam_playlist_connect_devices_v1";
+
+let currentType = "M3U";
+let pairedDevices = loadStoredDevices();
+let activeDeviceUid = pairedDevices[0]?.device_uid || null;
+let cachedPlaylists = [];
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => { el.style.display = "none"; }, 3800);
+}
+
+function loadStoredDevices() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { return []; }
+}
+function saveStoredDevices() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(pairedDevices));
+}
+function getActiveDevice() {
+  return pairedDevices.find(d => d.device_uid === activeDeviceUid) || null;
+}
+
+// ============================================================================
+// STANDARD E2EE CRYPTO (matches Android SamPlaylistConnectCrypto.kt byte-for-byte)
+// SHA-256(device_uid + ":" + secret) for auth proof (plaintext secret never sent)
+// PBKDF2-HMAC-SHA256 (100,000 iter, salt = "SAM_SPC_V1:" + device_uid) -> AES-256-GCM
+// ============================================================================
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function deriveAesKey(deviceUid, secret) {
+  const baseKey = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret.trim()), "PBKDF2", false, ["deriveKey"]
+  );
+  const salt = new TextEncoder().encode("SAM_SPC_V1:" + deviceUid.trim());
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+function bytesToB64(bytes) {
+  let bin = "";
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin);
+}
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return arr;
+}
+
+async function encryptPayload(deviceUid, secret, obj) {
+  const key = await deriveAesKey(deviceUid, secret);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plain = new TextEncoder().encode(JSON.stringify(obj));
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain));
+  return { encrypted_payload: bytesToB64(cipher), iv_b64: bytesToB64(iv) };
+}
+
+async function decryptPayload(deviceUid, secret, encryptedB64, ivB64) {
+  const key = await deriveAesKey(deviceUid, secret);
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: b64ToBytes(ivB64) },
+    key,
+    b64ToBytes(encryptedB64)
+  );
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+async function callApi(body, sessionToken = null) {
+  const headers = {
+    "Content-Type": "application/json",
+    "apikey": SUPABASE_PUBLISHABLE_KEY,
+  };
+  if (sessionToken) headers["x-spc-session"] = sessionToken;
+  const res = await fetch(SUPABASE_EDGE_URL, { method: "POST", headers, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Erreur HTTP ${res.status}`);
+  return data;
+}
+
+function setType(t) {
+  currentType = t;
+  ["M3U", "XTREAM", "STALKER"].forEach(k => {
+    document.getElementById("tab" + k).classList.toggle("active", k === t);
+  });
+  document.getElementById("fieldM3uUrl").classList.toggle("hidden", t !== "M3U");
+  document.getElementById("fieldServerUrl").classList.toggle("hidden", t === "M3U");
+  document.getElementById("fieldUser").classList.toggle("hidden", t !== "XTREAM");
+  document.getElementById("fieldPass").classList.toggle("hidden", t !== "XTREAM");
+  document.getElementById("fieldMac").classList.toggle("hidden", t !== "STALKER");
+}
+
+function showPairCard(show) {
+  document.getElementById("pairCard").classList.toggle("hidden", !show);
+  document.getElementById("dashboard").classList.toggle("hidden", show || !pairedDevices.length);
+  document.getElementById("btnCancelPair").classList.toggle("hidden", !pairedDevices.length);
+}
+
+async function confirmPairing() {
+  const deviceUid = document.getElementById("pairDeviceId").value.trim().toUpperCase();
+  const pairingToken = document.getElementById("pairToken").value.trim();
+  const secret = document.getElementById("pairSecret").value.trim();
+  const clientLabel = document.getElementById("pairClientLabel").value.trim() || navigator.platform || "Navigateur Web";
+  if (!deviceUid || !pairingToken || !secret) {
+    return toast("Veuillez renseigner l'identifiant, le jeton QR et la clé secrète.");
+  }
+  const btn = document.getElementById("btnConfirmPair");
+  btn.disabled = true;
+  try {
+    const secretHash = await sha256Hex(`${deviceUid}:${secret}`);
+    const data = await callApi({
+      action: "pair_confirm",
+      device_uid: deviceUid,
+      pairing_token: pairingToken,
+      secret_hash: secretHash,
+      client_label: clientLabel,
+    });
+    pairedDevices = pairedDevices.filter(d => d.device_uid !== deviceUid);
+    pairedDevices.unshift({
+      device_uid: deviceUid,
+      device_name: data.device?.device_name || deviceUid,
+      virtual_mac: data.device?.virtual_mac || "—",
+      session_token: data.session_token,
+      secret, // Stored ONLY locally in user's browser to derive E2EE AES-256-GCM key
+    });
+    saveStoredDevices();
+    activeDeviceUid = deviceUid;
+    // Strip one-time token from URL bar
+    if (history.replaceState) history.replaceState({}, document.title, location.pathname);
+    document.getElementById("pairSecret").value = "";
+    document.getElementById("pairToken").value = "";
+    toast("Appareil associé avec succès !");
+    renderUI();
+    await loadDeviceState();
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderUI() {
+  const hasDevices = pairedDevices.length > 0;
+  document.getElementById("btnAddAnotherDevice").classList.toggle("hidden", !hasDevices);
+  document.getElementById("dashboard").classList.toggle("hidden", !hasDevices);
+  document.getElementById("pairCard").classList.toggle("hidden", hasDevices);
+  if (!hasDevices) return;
+
+  const sel = document.getElementById("deviceSelect");
+  sel.innerHTML = pairedDevices.map(d =>
+    `<option value="${d.device_uid}" ${d.device_uid === activeDeviceUid ? "selected" : ""}>${escapeHtml(d.device_name)} (${escapeHtml(d.device_uid)})</option>`
+  ).join("");
+}
+
+function switchActiveDevice(uid) {
+  activeDeviceUid = uid;
+  resetForm();
+  loadDeviceState();
+}
+
+async function loadDeviceState() {
+  const dev = getActiveDevice();
+  if (!dev) return;
+  try {
+    const data = await callApi({ action: "portal_get_state" }, dev.session_token);
+    if (data.device?.device_name) {
+      dev.device_name = data.device.device_name;
+      dev.virtual_mac = data.device.virtual_mac;
+      saveStoredDevices();
+      renderUI();
+    }
+    document.getElementById("statMac").textContent = `MAC virtuelle : ${dev.virtual_mac}`;
+    const st = data.sync_status;
+    document.getElementById("statSync").textContent = st
+      ? `Sync : ${st.status}${st.message ? " · " + st.message : ""}`
+      : "Sync : En attente";
+    document.getElementById("statCounts").textContent = st
+      ? `${st.channel_count || 0} chaînes · ${st.movie_count || 0} films · ${st.series_count || 0} séries`
+      : "0 chaînes · 0 films · 0 séries";
+
+    cachedPlaylists = [];
+    for (const row of (data.playlists || [])) {
+      let decoded = null;
+      try {
+        decoded = await decryptPayload(dev.device_uid, dev.secret, row.encrypted_payload, row.iv_b64);
+      } catch {
+        decoded = { decryptError: true };
+      }
+      cachedPlaylists.push({ ...row, decoded });
+    }
+    renderPlaylists();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function renderPlaylists() {
+  const root = document.getElementById("playlistsList");
+  if (!cachedPlaylists.length) {
+    root.innerHTML = `<p class="sub">Aucune playlist distante enregistrée pour cet appareil.</p>`;
+    return;
+  }
+  root.innerHTML = cachedPlaylists.map(p => {
+    const sub = p.decoded?.decryptError
+      ? "Clé secrète renouvelée — veuillez recréer ou réassocier"
+      : p.playlist_type === "M3U"
+        ? (p.decoded?.m3uUrl || "")
+        : p.playlist_type === "XTREAM"
+          ? `${p.decoded?.serverUrl || ""} · ${p.decoded?.username || ""}`
+          : `${p.decoded?.serverUrl || ""} · MAC ${p.decoded?.macAddress || ""}`;
+    return `
+      <div class="playlist-item">
+        <div class="playlist-meta">
+          <div class="playlist-title">
+            ${escapeHtml(p.display_name)}
+            <span class="badge">${p.playlist_type}</span>
+            ${p.is_primary ? '<span class="badge primary">PRINCIPALE</span>' : ""}
+            ${!p.is_active ? '<span class="badge off">DÉSACTIVÉE</span>' : ""}
+          </div>
+          <div class="playlist-sub">${escapeHtml(sub)}</div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button onclick="editPlaylist('${p.playlist_uid}')">Modifier</button>
+          <button onclick="toggleActive('${p.playlist_uid}')">${p.is_active ? "Désactiver" : "Activer"}</button>
+          ${!p.is_primary ? `<button onclick="setPrimary('${p.playlist_uid}')">Principale</button>` : ""}
+          <button class="danger" onclick="deletePlaylist('${p.playlist_uid}')">Supprimer</button>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function resetForm() {
+  document.getElementById("editPlaylistUid").value = "";
+  document.getElementById("formTitle").textContent = "Ajouter une playlist chiffrée";
+  ["plName", "plM3uUrl", "plServerUrl", "plUser", "plPass", "plMac"].forEach(id => document.getElementById(id).value = "");
+  document.getElementById("plActive").checked = true;
+  document.getElementById("plPrimary").checked = false;
+}
+
+function editPlaylist(uid) {
+  const p = cachedPlaylists.find(x => x.playlist_uid === uid);
+  if (!p || p.decoded?.decryptError) return toast("Impossible de déchiffrer cette entrée.");
+  setType(p.playlist_type);
+  document.getElementById("editPlaylistUid").value = p.playlist_uid;
+  document.getElementById("formTitle").textContent = `Modifier : ${p.display_name}`;
+  document.getElementById("plName").value = p.display_name;
+  document.getElementById("plM3uUrl").value = p.decoded.m3uUrl || "";
+  document.getElementById("plServerUrl").value = p.decoded.serverUrl || "";
+  document.getElementById("plUser").value = p.decoded.username || "";
+  document.getElementById("plPass").value = p.decoded.password || "";
+  document.getElementById("plMac").value = p.decoded.macAddress || "";
+  document.getElementById("plActive").checked = p.is_active;
+  document.getElementById("plPrimary").checked = p.is_primary;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function savePlaylist() {
+  const dev = getActiveDevice();
+  if (!dev) return;
+  const name = document.getElementById("plName").value.trim();
+  if (!name) return toast("Le nom de la playlist est requis.");
+
+  const secretObj = { name, type: currentType };
+  if (currentType === "M3U") {
+    secretObj.m3uUrl = document.getElementById("plM3uUrl").value.trim();
+    if (!secretObj.m3uUrl) return toast("L'URL M3U est requise.");
+  } else if (currentType === "XTREAM") {
+    secretObj.serverUrl = document.getElementById("plServerUrl").value.trim();
+    secretObj.username = document.getElementById("plUser").value.trim();
+    secretObj.password = document.getElementById("plPass").value.trim();
+    if (!secretObj.serverUrl || !secretObj.username || !secretObj.password) {
+      return toast("URL serveur, utilisateur et mot de passe Xtream requis.");
+    }
+  } else {
+    secretObj.serverUrl = document.getElementById("plServerUrl").value.trim();
+    secretObj.macAddress = document.getElementById("plMac").value.trim().toUpperCase();
+    if (!secretObj.serverUrl || !secretObj.macAddress) {
+      return toast("URL du portail et adresse MAC autorisée requis.");
+    }
+  }
+
+  try {
+    const enc = await encryptPayload(dev.device_uid, dev.secret, secretObj);
+    await callApi({
+      action: "portal_upsert_playlist",
+      playlist_uid: document.getElementById("editPlaylistUid").value || undefined,
+      playlist_type: currentType,
+      display_name: name,
+      is_active: document.getElementById("plActive").checked,
+      is_primary: document.getElementById("plPrimary").checked,
+      encrypted_payload: enc.encrypted_payload,
+      iv_b64: enc.iv_b64,
+    }, dev.session_token);
+    toast("Playlist chiffrée et envoyée à SAM TV !");
+    resetForm();
+    await loadDeviceState();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function toggleActive(uid) {
+  const dev = getActiveDevice();
+  const p = cachedPlaylists.find(x => x.playlist_uid === uid);
+  if (!dev || !p) return;
+  try {
+    await callApi({
+      action: "portal_upsert_playlist",
+      playlist_uid: p.playlist_uid,
+      playlist_type: p.playlist_type,
+      display_name: p.display_name,
+      is_active: !p.is_active,
+      is_primary: p.is_primary,
+      encrypted_payload: p.encrypted_payload,
+      iv_b64: p.iv_b64,
+    }, dev.session_token);
+    toast(p.is_active ? "Playlist désactivée." : "Playlist activée.");
+    await loadDeviceState();
+  } catch (e) { toast(e.message); }
+}
+
+async function setPrimary(uid) {
+  const dev = getActiveDevice();
+  const p = cachedPlaylists.find(x => x.playlist_uid === uid);
+  if (!dev || !p) return;
+  try {
+    await callApi({
+      action: "portal_upsert_playlist",
+      playlist_uid: p.playlist_uid,
+      playlist_type: p.playlist_type,
+      display_name: p.display_name,
+      is_active: true,
+      is_primary: true,
+      encrypted_payload: p.encrypted_payload,
+      iv_b64: p.iv_b64,
+    }, dev.session_token);
+    toast("Playlist définie comme principale.");
+    await loadDeviceState();
+  } catch (e) { toast(e.message); }
+}
+
+async function deletePlaylist(uid) {
+  const dev = getActiveDevice();
+  if (!dev || !confirm("Supprimer cette playlist de l'appareil SAM TV ?")) return;
+  try {
+    await callApi({ action: "portal_delete_playlist", playlist_uid: uid }, dev.session_token);
+    toast("Playlist supprimée.");
+    await loadDeviceState();
+  } catch (e) { toast(e.message); }
+}
+
+async function triggerRefresh() {
+  const dev = getActiveDevice();
+  if (!dev) return;
+  try {
+    await callApi({ action: "portal_trigger_refresh" }, dev.session_token);
+    toast("Demande d'actualisation envoyée à SAM TV.");
+    await loadDeviceState();
+  } catch (e) { toast(e.message); }
+}
+
+async function logoutCurrentDevice() {
+  const dev = getActiveDevice();
+  if (!dev) return;
+  try { await callApi({ action: "portal_logout" }, dev.session_token); } catch {}
+  pairedDevices = pairedDevices.filter(d => d.device_uid !== dev.device_uid);
+  saveStoredDevices();
+  activeDeviceUid = pairedDevices[0]?.device_uid || null;
+  toast("Session révoquée et déconnectée.");
+  renderUI();
+  if (activeDeviceUid) loadDeviceState();
+}
+
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// Auto-fill from QR code URL params (?device=...&token=...)
+(function init() {
+  const params = new URLSearchParams(location.search);
+  const devParam = params.get("device");
+  const tokParam = params.get("token");
+  if (devParam || tokParam) {
+    if (devParam) document.getElementById("pairDeviceId").value = devParam;
+    if (tokParam) document.getElementById("pairToken").value = tokParam;
+    showPairCard(true);
+  } else {
+    renderUI();
+    if (activeDeviceUid) loadDeviceState();
+  }
+})();
+</script>
+</body>
+</html>
